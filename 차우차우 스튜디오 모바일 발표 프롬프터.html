@@ -1,0 +1,1092 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>차우차우 스튜디오 모바일 발표 프롬프터</title>
+    <!-- Tailwind CSS 로드 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 가독성이 뛰어난 Noto Sans KR 웹폰트 로드 -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --safe-top: env(safe-area-inset-top, 0px);
+            --safe-bottom: env(safe-area-inset-bottom, 0px);
+            --safe-left: env(safe-area-inset-left, 0px);
+            --safe-right: env(safe-area-inset-right, 0px);
+        }
+
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        html, body {
+            font-family: 'Noto Sans KR', sans-serif;
+            height: 100dvh;
+            width: 100vw;
+            overflow: hidden;
+            user-select: none;
+            touch-action: pan-y;
+        }
+
+        /* 모바일 세로 화면 노치 및 홈바 여백 대응 */
+        .app-shell {
+            height: 100dvh;
+            padding-top: var(--safe-top);
+            padding-bottom: var(--safe-bottom);
+            padding-left: var(--safe-left);
+            padding-right: var(--safe-right);
+        }
+
+        /* 슬라이드 등장 애니메이션 */
+        @keyframes slideFadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(10px) scale(0.99);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0) scale(1);
+            }
+        }
+        .animate-slide {
+            animation: slideFadeIn 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+
+        /* 그래프 막대 채워짐 애니메이션 */
+        @keyframes growWidth {
+            from { width: 0%; }
+        }
+        .animate-bar {
+            animation: growWidth 0.75s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+
+        /* 모바일~태블릿~PC 반응형 유동 타이포그래피 */
+        .script-text {
+            font-size: clamp(1.22rem, 4.9vw, 2.25rem);
+            line-height: 1.5;
+            word-break: keep-all;
+        }
+        .script-text-compact {
+            font-size: clamp(1.1rem, 4.3vw, 1.95rem);
+            line-height: 1.45;
+            word-break: keep-all;
+        }
+        .cover-title {
+            font-size: clamp(1.55rem, 6.4vw, 3.25rem);
+            line-height: 1.25;
+            word-break: keep-all;
+        }
+    </style>
+</head>
+<body class="bg-slate-950 text-slate-100 transition-colors duration-300" id="app-body">
+
+    <!-- 전체 앱 컨테이너 (100dvh 고정, 스크롤 없음) -->
+    <div class="app-shell flex flex-col justify-between relative">
+
+        <!-- 최상단 전체 발표 진행률 바 -->
+        <div class="w-full h-1.5 bg-slate-800/80 fixed top-0 left-0 z-50" style="top: var(--safe-top);">
+            <div id="total-progress-bar" class="h-full bg-gradient-to-r from-indigo-500 via-sky-400 to-emerald-400 transition-all duration-150 ease-linear" style="width: 0%;"></div>
+        </div>
+
+        <!-- 상단 컴팩트 헤더: 2단 모바일 최적화 레이아웃 -->
+        <header id="top-header" class="w-full px-3 sm:px-6 pt-2.5 pb-2 border-b border-slate-800/80 bg-slate-950/90 backdrop-blur-md z-40 flex flex-col gap-2 shrink-0">
+            <!-- 1행: 모둠 정보 + 현재 구간 배지 + 테마/리셋 아이콘 -->
+            <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-1.5 min-w-0">
+                    <span class="inline-flex items-center gap-1 bg-indigo-500/20 border border-indigo-400/30 text-indigo-300 px-2.5 py-1 rounded-lg text-[11px] sm:text-xs font-bold shrink-0">
+                        2-3 5모둠 차우차우
+                    </span>
+                    <span id="section-badge" class="text-[11px] sm:text-xs font-bold text-slate-200 bg-slate-800 px-2.5 py-1 rounded-lg border border-slate-700/70 truncate">
+                        표지 (대기 화면)
+                    </span>
+                </div>
+
+                <!-- 우측 보조 액션 버튼 (44px 터치 영역 확보) -->
+                <div class="flex items-center gap-1.5 shrink-0">
+                    <!-- 화면 꺼짐 방지 상태 표시 -->
+                    <span id="wakelock-badge" title="화면 꺼짐 방지 상태" class="hidden sm:inline-flex items-center gap-1 text-[11px] font-bold px-2 py-1 rounded-lg bg-emerald-500/10 text-emerald-400 border border-emerald-500/25">
+                        ☀️ 화면유지
+                    </span>
+
+                    <!-- 처음으로 리셋 버튼 -->
+                    <button onclick="resetPresentation()" aria-label="처음으로 리셋" title="표지로 리셋 (R)" class="w-10 h-10 sm:w-11 sm:h-11 flex items-center justify-center rounded-xl bg-slate-800/90 active:bg-slate-700 border border-slate-700/80 text-slate-300 transition-all cursor-pointer" id="reset-btn">
+                        <svg class="w-4 h-4 sm:w-5 sm:h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+                        </svg>
+                    </button>
+
+                    <!-- 다크/라이트 모드 전환 버튼 -->
+                    <button onclick="toggleTheme()" aria-label="밝기 테마 전환" title="테마 전환" class="w-10 h-10 sm:w-11 sm:h-11 flex items-center justify-center rounded-xl bg-slate-800/90 active:bg-slate-700 border border-slate-700/80 text-slate-300 transition-all cursor-pointer" id="theme-btn">
+                        <svg id="sun-icon" class="w-4 h-4 sm:w-5 sm:h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/>
+                        </svg>
+                        <svg id="moon-icon" class="w-4 h-4 sm:w-5 sm:h-5 hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/>
+                        </svg>
+                    </button>
+                </div>
+            </div>
+
+            <!-- 2행: 실시간 전체 타이머 모니터 + 속도 프리셋 셀렉터 -->
+            <div class="flex items-center justify-between gap-2">
+                <!-- 경과 시간 / 목표 시간 박스 -->
+                <div id="time-monitor-box" class="flex items-center gap-2 bg-slate-900 border border-slate-700/80 px-3 py-1.5 rounded-xl flex-1 justify-between sm:justify-start sm:flex-initial">
+                    <div class="flex items-center gap-1.5">
+                        <span id="live-dot" class="w-2 h-2 rounded-full bg-slate-500"></span>
+                        <span class="font-mono text-sm sm:text-base font-black tracking-tight">
+                            <span id="elapsed-time-text" class="text-emerald-400">00:00</span>
+                            <span class="text-slate-500 mx-0.5">/</span>
+                            <span id="target-time-text" class="text-slate-200">02:00</span>
+                        </span>
+                    </div>
+                    <span class="text-[10px] sm:text-xs font-bold px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                        안전구간 1:30~2:30
+                    </span>
+                </div>
+
+                <!-- 속도 선택 드롭다운 (터치 높이 40px 이상) -->
+                <div id="speed-box" class="flex items-center bg-slate-800/95 border border-slate-700/80 rounded-xl px-2.5 h-10 shrink-0">
+                    <select id="speed-select" onchange="changeSpeed()" aria-label="발표 속도 선택" class="bg-transparent text-xs sm:text-sm font-bold text-slate-100 focus:outline-none cursor-pointer">
+                        <option value="0.79166" class="bg-slate-900 text-slate-100">빠르게 (1분 35초)</option>
+                        <option value="1.0" selected class="bg-slate-900 text-slate-100">표준 권장 (2분 00초)</option>
+                        <option value="1.20833" class="bg-slate-900 text-slate-100">여유있게 (2분 25초)</option>
+                    </select>
+                </div>
+            </div>
+        </header>
+
+        <!-- 중앙 메인 무대 영역 (남은 가용 높이를 100% 활용, 스크롤 없음) -->
+        <main id="slide-stage" class="flex-1 w-full max-w-4xl mx-auto px-3 sm:px-6 py-2.5 sm:py-4 flex flex-col justify-center items-center overflow-hidden">
+            <div id="slide-container" class="w-full h-full flex flex-col justify-center"></div>
+        </main>
+
+        <!-- 하단 엄지손가락 최적화 컨트롤 바 -->
+        <footer id="bottom-footer" class="w-full px-3 sm:px-6 pt-2 pb-2.5 border-t border-slate-800/80 bg-slate-950/95 backdrop-blur-md z-40 shrink-0">
+            <div class="max-w-4xl mx-auto flex flex-col gap-2">
+                <!-- 현재 슬라이드 남은 시간 게이지 + 도트 인디케이터 -->
+                <div class="flex items-center gap-2.5">
+                    <span id="slide-timer-label" class="text-[11px] sm:text-xs font-mono font-bold text-sky-400 w-20 sm:w-24 text-right shrink-0">
+                        대기 중
+                    </span>
+                    <div id="slide-bar-track" class="flex-1 h-2 bg-slate-800 rounded-full overflow-hidden">
+                        <div id="slide-timer-bar" class="h-full bg-sky-400 transition-all duration-75 ease-linear" style="width: 100%;"></div>
+                    </div>
+                    <span id="slide-counter" class="text-[11px] sm:text-xs font-bold text-slate-300 w-14 sm:w-16 text-left shrink-0">
+                        표지/11
+                    </span>
+                </div>
+
+                <!-- 슬라이드 점프 도트 줄 -->
+                <div id="dots-container" class="flex items-center justify-center gap-1 sm:gap-1.5 py-0.5"></div>
+
+                <!-- 하단 메인 터치 버튼 3종: 이전(48px) / 시작·일시정지(48px) / 다음(48px) -->
+                <div class="grid grid-cols-12 gap-2">
+                    <button onclick="prevSlide()" id="prev-btn" class="col-span-3 h-12 rounded-2xl bg-slate-800 active:bg-slate-700 border border-slate-700/70 text-slate-200 font-bold text-sm sm:text-base flex items-center justify-center gap-1 transition-all active:scale-95 cursor-pointer">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M15 19l-7-7 7-7"/>
+                        </svg>
+                        <span>이전</span>
+                    </button>
+
+                    <button onclick="togglePlay()" id="play-pause-btn" class="col-span-6 h-12 rounded-2xl bg-emerald-500 active:bg-emerald-400 text-slate-950 font-black text-base sm:text-lg shadow-lg shadow-emerald-500/20 flex items-center justify-center gap-2 transition-all active:scale-95 cursor-pointer">
+                        <svg id="play-icon" class="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
+                            <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clip-rule="evenodd"/>
+                        </svg>
+                        <svg id="pause-icon" class="w-5 h-5 hidden" fill="currentColor" viewBox="0 0 20 20">
+                            <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zM7 8a1 1 0 012 0v4a1 1 0 11-2 0V8zm5-1a1 1 0 00-1 1v4a1 1 0 102 0V8a1 1 0 00-1-1z" clip-rule="evenodd"/>
+                        </svg>
+                        <span id="play-btn-text">발표 시작</span>
+                    </button>
+
+                    <button onclick="nextSlide()" id="next-btn" class="col-span-3 h-12 rounded-2xl bg-indigo-600 active:bg-indigo-500 text-white font-bold text-sm sm:text-base shadow-lg shadow-indigo-600/25 flex items-center justify-center gap-1 transition-all active:scale-95 cursor-pointer">
+                        <span>다음</span>
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M9 5l7 7-7 7"/>
+                        </svg>
+                    </button>
+                </div>
+            </div>
+        </footer>
+    </div>
+
+    <!-- 토스트 안내 메시지 박스 -->
+    <div id="toast-box" class="fixed top-28 left-1/2 -translate-x-1/2 bg-slate-800/95 text-white px-4 py-2 rounded-2xl shadow-2xl border border-slate-700 text-xs sm:text-sm font-bold opacity-0 pointer-events-none transition-opacity duration-250 z-50 whitespace-nowrap">
+        안내 메시지
+    </div>
+
+    <script>
+        /**
+         * 발표자별 고유 컬러 테마 정의
+         * 모바일 작은 화면에서도 발표자가 자기 차례를 즉시 알아볼 수 있도록 고대비 색상을 적용합니다.
+         */
+        const SPEAKERS = {
+            ALL: {
+                name: '모둠원 모두',
+                shortName: '모둠 전원',
+                role: '2학년 3반 5모둠 차우차우 스튜디오',
+                badgeBg: 'bg-indigo-500',
+                badgeText: 'text-white',
+                borderClass: 'border-indigo-500/60',
+                accentText: 'text-indigo-400',
+                accentTextLight: 'text-indigo-600',
+                cardBgTint: 'bg-indigo-500/10 border-indigo-400/30',
+                dotColor: 'bg-indigo-400'
+            },
+            WOOBIN: {
+                name: '20322 이우빈',
+                shortName: '이우빈',
+                role: '주제 소개 · 설문 분석 · 핵심 정리',
+                badgeBg: 'bg-sky-500',
+                badgeText: 'text-slate-950',
+                borderClass: 'border-sky-500/60',
+                accentText: 'text-sky-400',
+                accentTextLight: 'text-sky-600',
+                cardBgTint: 'bg-sky-500/10 border-sky-400/30',
+                dotColor: 'bg-sky-400'
+            },
+            WOOSOL: {
+                name: '20331 차우솔',
+                shortName: '차우솔',
+                role: '사례 제시 · 개선 방향 · 홍보 포스터',
+                badgeBg: 'bg-emerald-500',
+                badgeText: 'text-slate-950',
+                borderClass: 'border-emerald-500/60',
+                accentText: 'text-emerald-400',
+                accentTextLight: 'text-emerald-600',
+                cardBgTint: 'bg-emerald-500/10 border-emerald-400/30',
+                dotColor: 'bg-emerald-400'
+            },
+            WONGI: {
+                name: '20329 전원기',
+                shortName: '전원기',
+                role: '선정 이유 · 진행 상황 · 포부 및 계획',
+                badgeBg: 'bg-amber-500',
+                badgeText: 'text-slate-950',
+                borderClass: 'border-amber-500/60',
+                accentText: 'text-amber-400',
+                accentTextLight: 'text-amber-600',
+                cardBgTint: 'bg-amber-500/10 border-amber-400/30',
+                dotColor: 'bg-amber-400'
+            }
+        };
+
+        /**
+         * 전체 12장 슬라이드 데이터 (표지 1장 + 발표 11장)
+         * 표준(1.0x) 배분 합계: 7 + 10 + 12 + 8 + 14 + 16 + 14 + 13 + 10 + 10 + 6 = 정확히 120초 (2분 00초)
+         * 빠르게(0.79166x) 합계: 약 95초 (1분 35초)
+         * 여유있게(1.20833x) 합계: 약 145초 (2분 25초)
+         */
+        const SLIDES = [
+            {
+                id: 0,
+                type: 'cover',
+                section: '표지 (대기 화면)',
+                speaker: SPEAKERS.ALL,
+                title: '차우차우 스튜디오 진행 상황 발표',
+                subtitle: '2학년 Pre-CP IB주제발표대회 예선',
+                teamInfo: '2학년 3반 5모둠 · 차우차우 스튜디오',
+                members: ['20322 이우빈', '20331 차우솔', '20329 전원기', '20321 이우리'],
+                baseSeconds: 0
+            },
+            {
+                id: 1,
+                type: 'script',
+                section: '첫인사 (1/11)',
+                speaker: SPEAKERS.ALL,
+                keyword: '2학년 3반 5모둠 차우차우 스튜디오 인사',
+                script: '안녕하세요! 저희는 2학년 3반 5모둠 차우차우 스튜디오입니다.',
+                highlightWords: ['2학년 3반 5모둠', '차우차우 스튜디오'],
+                baseSeconds: 7
+            },
+            {
+                id: 2,
+                type: 'script',
+                section: '처음 · 주제 소개 (2/11)',
+                speaker: SPEAKERS.WOOBIN,
+                keyword: '주제: 3D 프린팅으로 학교 생활 불편 해결',
+                script: '저희 모둠의 발표 주제는 학교 생활에서 불편했던 점을 3D 프린팅을 통해 해결하는 것입니다.',
+                highlightWords: ['학교 생활에서 불편했던 점', '3D 프린팅'],
+                baseSeconds: 10
+            },
+            {
+                id: 3,
+                type: 'script',
+                section: '처음 · 사례 제시 (3/11)',
+                speaker: SPEAKERS.WOOSOL,
+                keyword: '사례: 크롬북함 선 꼬임 · 교실 문 소음 방지',
+                script: '저희가 평소에 교실에서 생활하며 크롬북함 선 꼬임, 문 소음 방지와 같은 학급에서 사소하게 불편했던 점들이 있었습니다.',
+                highlightWords: ['크롬북함 선 꼬임', '문 소음 방지', '사소하게 불편했던 점'],
+                baseSeconds: 12
+            },
+            {
+                id: 4,
+                type: 'script',
+                section: '처음 · 선정 이유 (4/11)',
+                speaker: SPEAKERS.WONGI,
+                keyword: '동기: 교실 내 실제 불편 문제 해결',
+                script: '저희는 그 문제를 해결하기 위해 이 주제를 선택했습니다.',
+                highlightWords: ['그 문제를 해결하기 위해'],
+                baseSeconds: 8
+            },
+            {
+                id: 5,
+                type: 'chart',
+                section: '가운데 · 설문 결과 ① (5/11)',
+                speaker: SPEAKERS.WOOBIN,
+                chartData: {
+                    label: '교실 내 불편함 경험 비율',
+                    percentage: 66.7,
+                    barGradient: 'from-sky-500 to-indigo-500',
+                    percentColor: 'text-sky-400',
+                    tags: ['🔊 “시끄럽다”', '🗑️ “쓰레기가 많다”']
+                },
+                script: '활동에 앞서 저희가 설문을 해본 결과, 교실에서 불편한 점이 있다는 사람이 66.7%로, ‘시끄럽다’, ‘쓰레기가 많다’와 같은 의견이 대부분이었습니다.',
+                highlightWords: ['66.7%', '‘시끄럽다’', '‘쓰레기가 많다’'],
+                baseSeconds: 14
+            },
+            {
+                id: 6,
+                type: 'chart',
+                section: '가운데 · 설문 ② 및 포스터 (6/11)',
+                speaker: SPEAKERS.WOOSOL,
+                chartData: {
+                    label: '문제 해결 방향: 편리함 중심 개선',
+                    percentage: 60.0,
+                    barGradient: 'from-emerald-500 to-teal-400',
+                    percentColor: 'text-emerald-400',
+                    tags: ['✨ 편리함 중심 1위', '📢 모집 포스터 제작 완료']
+                },
+                script: '이외에 문제 해결 개선 방향으로는 편리함을 중심으로 개선해야 한다는 사람이 60%로 가장 많았습니다. 그 의견들을 바탕으로 활동을 하기 전에 먼저 저희와 함께할 친구들을 모집하기 위한 포스터를 제작했습니다.',
+                highlightWords: ['편리함을 중심', '60%', '친구들을 모집하기 위한 포스터를 제작'],
+                baseSeconds: 16
+            },
+            {
+                id: 7,
+                type: 'timeline',
+                section: '가운데 · 진행 상황 (7/11)',
+                speaker: SPEAKERS.WONGI,
+                timelineSteps: [
+                    { status: 'done', title: '1. 부원 모집', desc: '포스터 홍보 성공' },
+                    { status: 'current', title: '2. 프린터 대여', desc: '대여 절차 조율 중' },
+                    { status: 'next', title: '3. 출력 실행', desc: '조만간 계획 실행' }
+                ],
+                script: '모집은 성공적이었지만 핵심 활동을 위한 3D 프린터를 대여하는 과정에서 어려움이 있어 시간이 지체되었지만, 조만간 3D 프린터를 대여해 계획을 실행할 예정입니다.',
+                highlightWords: ['모집은 성공적', '3D 프린터를 대여', '계획을 실행할 예정'],
+                baseSeconds: 14
+            },
+            {
+                id: 8,
+                type: 'script',
+                section: '끝 · 핵심 정리 ① (8/11)',
+                speaker: SPEAKERS.WOOBIN,
+                keyword: '요약 ①: 설문 결과 편리함 중심 개선 의견 수렴',
+                script: '정리하자면 사전 설문 결과, 같은 반 학생들도 교실에서 느끼는 불편한 점들이 있었고, 편리함을 중점으로 개선하자는 의견이 모였습니다.',
+                highlightWords: ['사전 설문 결과', '편리함을 중점으로 개선'],
+                baseSeconds: 13
+            },
+            {
+                id: 9,
+                type: 'script',
+                section: '끝 · 핵심 정리 ② (9/11)',
+                speaker: SPEAKERS.WOOSOL,
+                keyword: '요약 ②: 홍보 포스터 제작 후 3D 프린터 대여 대기',
+                script: '이후 저희의 활동을 홍보하는 포스터를 제작한 후 현재는 3D 프린터 대여를 기다리고 있는 중입니다.',
+                highlightWords: ['홍보하는 포스터를 제작', '3D 프린터 대여를 기다리고 있는 중'],
+                baseSeconds: 10
+            },
+            {
+                id: 10,
+                type: 'script',
+                section: '끝 · 포부 및 계획 (10/11)',
+                speaker: SPEAKERS.WONGI,
+                keyword: '계획 ③: 친구들과 도구 활용 및 장단점 파악',
+                script: '그리고 친구들과 함께 도구를 사용하며 장단점을 파악할 것입니다. 앞으로 열심히 활동에 임하겠습니다.',
+                highlightWords: ['장단점을 파악', '열심히 활동에 임하겠습니다'],
+                baseSeconds: 10
+            },
+            {
+                id: 11,
+                type: 'script',
+                section: '끝인사 (11/11)',
+                speaker: SPEAKERS.ALL,
+                keyword: '발표 마무리 · 감사합니다!',
+                script: '지금까지 5모둠 차우차우 스튜디오였습니다. 들어주셔서 감사합니다.',
+                highlightWords: ['5모둠 차우차우 스튜디오', '들어주셔서 감사합니다'],
+                baseSeconds: 6
+            }
+        ];
+
+        // 상태 관리 변수
+        let currentIndex = 0;
+        let isPlaying = false;
+        let speedMultiplier = 1.0;
+        let timerInterval = null;
+        let slideElapsedMs = 0;
+        let isDarkMode = true;
+        let wakeLockSentinel = null;
+
+        // DOM 요소 캐싱
+        const slideContainer = document.getElementById('slide-container');
+        const totalProgressBar = document.getElementById('total-progress-bar');
+        const slideTimerBar = document.getElementById('slide-timer-bar');
+        const slideTimerLabel = document.getElementById('slide-timer-label');
+        const slideCounter = document.getElementById('slide-counter');
+        const sectionBadge = document.getElementById('section-badge');
+        const elapsedTimeText = document.getElementById('elapsed-time-text');
+        const targetTimeText = document.getElementById('target-time-text');
+        const liveDot = document.getElementById('live-dot');
+        const dotsContainer = document.getElementById('dots-container');
+        const playPauseBtn = document.getElementById('play-pause-btn');
+        const playIcon = document.getElementById('play-icon');
+        const pauseIcon = document.getElementById('pause-icon');
+        const playBtnText = document.getElementById('play-btn-text');
+        const wakeLockBadge = document.getElementById('wakelock-badge');
+
+        /**
+         * Wake Lock API: 발표 진행 중 스마트폰 화면이 꺼지지 않도록 유지
+         */
+        async function requestWakeLock() {
+            try {
+                if ('wakeLock' in navigator && !wakeLockSentinel) {
+                    wakeLockSentinel = await navigator.wakeLock.request('screen');
+                    wakeLockBadge.classList.remove('hidden');
+                    wakeLockBadge.classList.add('inline-flex');
+                    wakeLockSentinel.addEventListener('release', () => {
+                        wakeLockSentinel = null;
+                        wakeLockBadge.classList.add('hidden');
+                        wakeLockBadge.classList.remove('inline-flex');
+                    });
+                }
+            } catch (err) {
+                // 지원하지 않거나 배터리 절약 모드 등에서는 조용히 무시
+            }
+        }
+
+        async function releaseWakeLock() {
+            try {
+                if (wakeLockSentinel) {
+                    await wakeLockSentinel.release();
+                    wakeLockSentinel = null;
+                }
+            } catch (err) {
+                // 무시
+            }
+        }
+
+        // 탭 전환 후 복귀 시 재생 중이라면 Wake Lock 재요청
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible' && isPlaying) {
+                requestWakeLock();
+            }
+        });
+
+        /**
+         * 초를 MM:SS 문자열로 포맷팅
+         */
+        function formatMMSS(totalSeconds) {
+            const sec = Math.max(0, Math.round(totalSeconds));
+            const m = Math.floor(sec / 60);
+            const s = sec % 60;
+            return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+        }
+
+        /**
+         * 전체 발표(1~11번 슬라이드) 목표 시간(ms) 계산
+         */
+        function getTotalPresentationMs() {
+            const totalBaseSec = SLIDES.slice(1).reduce((acc, s) => acc + s.baseSeconds, 0);
+            return totalBaseSec * speedMultiplier * 1000;
+        }
+
+        /**
+         * 현재 시점까지의 누적 경과 시간(ms) 계산
+         */
+        function getCumulativeElapsedMs() {
+            if (currentIndex === 0) return 0;
+            let prevSec = 0;
+            for (let i = 1; i < currentIndex; i++) {
+                prevSec += SLIDES[i].baseSeconds;
+            }
+            return (prevSec * speedMultiplier * 1000) + slideElapsedMs;
+        }
+
+        /**
+         * 현재 슬라이드 할당 시간(ms) 계산
+         */
+        function getCurrentSlideDurationMs() {
+            return SLIDES[currentIndex].baseSeconds * speedMultiplier * 1000;
+        }
+
+        /**
+         * 대본 내 핵심 키워드 하이라이트 처리
+         */
+        function formatHighlightedScript(text, highlights = [], accentClass = 'text-sky-400') {
+            if (!highlights || highlights.length === 0) return text;
+            let formatted = text;
+            highlights.forEach(word => {
+                const escaped = word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+                const regex = new RegExp(`(${escaped})`, 'g');
+                formatted = formatted.replace(
+                    regex,
+                    `<span class="${accentClass} font-black underline decoration-2 underline-offset-4">$1</span>`
+                );
+            });
+            return formatted;
+        }
+
+        /**
+         * 다음 발표자 미리보기 배지 HTML 생성
+         */
+        function getNextSpeakerHintHtml() {
+            if (currentIndex >= SLIDES.length - 1) {
+                return `<span class="text-[11px] sm:text-xs font-bold text-slate-400 px-2.5 py-1 rounded-lg ${isDarkMode ? 'bg-slate-800' : 'bg-slate-100'}">마지막 순서</span>`;
+            }
+            const nextObj = SLIDES[currentIndex + 1];
+            const accent = isDarkMode ? nextObj.speaker.accentText : nextObj.speaker.accentTextLight;
+            return `
+                <div class="flex items-center gap-1.5 text-[11px] sm:text-xs font-bold px-2.5 py-1 rounded-lg ${isDarkMode ? 'bg-slate-800 text-slate-300' : 'bg-slate-100 text-slate-700'} shrink-0">
+                    <span class="opacity-70">다음</span>
+                    <span class="w-2 h-2 rounded-full ${nextObj.speaker.dotColor}"></span>
+                    <span class="${accent}">${nextObj.speaker.shortName}</span>
+                </div>
+            `;
+        }
+
+        /**
+         * 현재 슬라이드 화면 렌더링 (모바일 세로 화면 한 페이지 완결형)
+         */
+        function renderSlide() {
+            const slide = SLIDES[currentIndex];
+            const speaker = slide.speaker;
+            const accent = isDarkMode ? speaker.accentText : speaker.accentTextLight;
+            const cardBg = isDarkMode ? 'bg-slate-900/95' : 'bg-white shadow-xl';
+            const mainTextColor = isDarkMode ? 'text-slate-100' : 'text-slate-900';
+            const subTextColor = isDarkMode ? 'text-slate-400' : 'text-slate-500';
+            const dividerColor = isDarkMode ? 'border-slate-800' : 'border-slate-200';
+
+            sectionBadge.textContent = slide.section;
+            slideCounter.textContent = currentIndex === 0 ? `표지/${SLIDES.length - 1}` : `${currentIndex}/${SLIDES.length - 1}`;
+
+            renderDots();
+
+            let html = '';
+
+            // 0번: 대기 화면 (표지)
+            if (slide.type === 'cover') {
+                const targetFormatted = formatMMSS(getTotalPresentationMs() / 1000);
+                html = `
+                <div class="animate-slide ${cardBg} border-2 ${speaker.borderClass} rounded-3xl p-5 sm:p-10 text-center shadow-2xl flex flex-col justify-between sm:justify-center max-h-full">
+                    <div>
+                        <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-500/20 text-indigo-400 font-bold text-xs sm:text-sm mb-3 sm:mb-5">
+                            <span>🏆 ${slide.subtitle}</span>
+                        </div>
+                        <h1 class="cover-title font-black tracking-tight ${mainTextColor} mb-2 sm:mb-4">
+                            ${slide.title}
+                        </h1>
+                        <p class="text-sm sm:text-xl font-bold ${accent} mb-4 sm:mb-6">
+                            ${slide.teamInfo}
+                        </p>
+
+                        <!-- 모둠원 2x2 그리드 (모바일 세로 최적화) -->
+                        <div class="grid grid-cols-2 sm:flex sm:flex-wrap justify-center gap-2 sm:gap-2.5 mb-5 sm:mb-8 max-w-md sm:max-w-none mx-auto">
+                            ${slide.members.map(m => `
+                                <span class="px-3 py-2 rounded-xl ${isDarkMode ? 'bg-slate-800/90 text-slate-200 border border-slate-700' : 'bg-slate-100 text-slate-800 border border-slate-200'} font-bold text-xs sm:text-base">
+                                    ${m}
+                                </span>
+                            `).join('')}
+                        </div>
+                    </div>
+
+                    <!-- 대형 발표 시작 버튼 -->
+                    <div class="flex flex-col items-center gap-2">
+                        <button onclick="startFromCover()" class="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-6 sm:px-8 py-3.5 sm:py-4 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-400 active:from-emerald-400 active:to-teal-300 text-slate-950 font-black text-base sm:text-xl shadow-xl shadow-emerald-500/25 transition-all active:scale-95 cursor-pointer">
+                            <svg class="w-5 h-5 sm:w-6 sm:h-6 shrink-0" fill="currentColor" viewBox="0 0 20 20">
+                                <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clip-rule="evenodd"/>
+                            </svg>
+                            <span>발표 시작 (첫인사부터 · ${targetFormatted})</span>
+                        </button>
+                        <p class="text-[11px] sm:text-xs ${subTextColor}">
+                            좌우 스와이프 이동 · 발표 중 화면 자동 유지
+                        </p>
+                    </div>
+                </div>`;
+            }
+            // 5번, 6번: 모바일 컴팩트 설문 그래프 + 대본 카드
+            else if (slide.type === 'chart') {
+                const formattedScript = formatHighlightedScript(slide.script, slide.highlightWords, accent);
+                html = `
+                <div class="animate-slide ${cardBg} border-2 ${speaker.borderClass} rounded-3xl p-4 sm:p-8 shadow-2xl flex flex-col justify-between max-h-full">
+                    <!-- 발표자 & 다음 차례 바 -->
+                    <div class="flex items-center justify-between gap-2 pb-2.5 mb-2.5 border-b ${dividerColor}">
+                        <span class="px-3.5 py-1.5 rounded-xl font-black text-sm sm:text-lg ${speaker.badgeBg} ${speaker.badgeText} shadow-sm">
+                            🎤 ${speaker.name}
+                        </span>
+                        ${getNextSpeakerHintHtml()}
+                    </div>
+
+                    <!-- 메인 대본 -->
+                    <div class="my-auto py-1">
+                        <p class="script-text-compact font-bold ${mainTextColor}">
+                            “${formattedScript}”
+                        </p>
+                    </div>
+
+                    <!-- 모바일 컴팩트 설문 시각화 박스 -->
+                    <div class="mt-3 ${isDarkMode ? 'bg-slate-800/90 border-slate-700' : 'bg-slate-50 border-slate-200'} border rounded-2xl p-3.5 sm:p-5">
+                        <div class="flex items-baseline justify-between gap-2 mb-1.5">
+                            <span class="text-xs sm:text-sm font-bold ${subTextColor}">${slide.chartData.label}</span>
+                            <span class="text-2xl sm:text-4xl font-black ${slide.chartData.percentColor}">${slide.chartData.percentage}%</span>
+                        </div>
+                        <div class="w-full h-3.5 sm:h-4 ${isDarkMode ? 'bg-slate-950' : 'bg-slate-200'} rounded-full overflow-hidden mb-2.5">
+                            <div class="h-full bg-gradient-to-r ${slide.chartData.barGradient} rounded-full animate-bar" style="width: ${slide.chartData.percentage}%;"></div>
+                        </div>
+                        <div class="flex flex-wrap gap-1.5 sm:gap-2">
+                            ${slide.chartData.tags.map(tag => `
+                                <span class="px-2.5 py-1 rounded-lg text-xs sm:text-sm font-bold ${isDarkMode ? 'bg-slate-900 text-slate-200' : 'bg-white text-slate-800 shadow-sm'}">
+                                    ${tag}
+                                </span>
+                            `).join('')}
+                        </div>
+                    </div>
+                </div>`;
+            }
+            // 7번: 진행 상황 타임라인 + 대본 카드
+            else if (slide.type === 'timeline') {
+                const formattedScript = formatHighlightedScript(slide.script, slide.highlightWords, accent);
+                html = `
+                <div class="animate-slide ${cardBg} border-2 ${speaker.borderClass} rounded-3xl p-4 sm:p-8 shadow-2xl flex flex-col justify-between max-h-full">
+                    <div class="flex items-center justify-between gap-2 pb-2.5 mb-2.5 border-b ${dividerColor}">
+                        <span class="px-3.5 py-1.5 rounded-xl font-black text-sm sm:text-lg ${speaker.badgeBg} ${speaker.badgeText} shadow-sm">
+                            🎤 ${speaker.name}
+                        </span>
+                        ${getNextSpeakerHintHtml()}
+                    </div>
+
+                    <div class="my-auto py-1">
+                        <p class="script-text-compact font-bold ${mainTextColor}">
+                            “${formattedScript}”
+                        </p>
+                    </div>
+
+                    <!-- 3단계 컴팩트 타임라인 -->
+                    <div class="mt-3 grid grid-cols-3 gap-1.5 sm:gap-3">
+                        ${slide.timelineSteps.map(step => {
+                            const isCurrent = step.status === 'current';
+                            const isDone = step.status === 'done';
+                            const badge = isDone ? '✅ 완료' : (isCurrent ? '⏳ 진행중' : '🚀 예정');
+                            const boxStyle = isCurrent
+                                ? 'border-amber-400/70 bg-amber-500/15'
+                                : (isDarkMode ? 'border-slate-700 bg-slate-800/80' : 'border-slate-200 bg-slate-50');
+                            return `
+                            <div class="p-2.5 sm:p-3.5 rounded-xl border ${boxStyle} flex flex-col justify-between">
+                                <span class="text-[10px] sm:text-xs font-black px-1.5 py-0.5 rounded w-fit mb-1 ${isCurrent ? 'bg-amber-400 text-slate-950' : (isDarkMode ? 'bg-slate-700 text-slate-200' : 'bg-slate-200 text-slate-700')}">
+                                    ${badge}
+                                </span>
+                                <div class="text-xs sm:text-sm font-black ${mainTextColor} leading-tight">${step.title}</div>
+                                <div class="text-[10px] sm:text-xs ${subTextColor} mt-0.5 leading-tight">${step.desc}</div>
+                            </div>`;
+                        }).join('')}
+                    </div>
+                </div>`;
+            }
+            // 나머지 일반 대본 슬라이드 (1~4번, 8~11번)
+            else {
+                const formattedScript = formatHighlightedScript(slide.script, slide.highlightWords, accent);
+                html = `
+                <div class="animate-slide ${cardBg} border-2 ${speaker.borderClass} rounded-3xl p-5 sm:p-9 shadow-2xl flex flex-col justify-between max-h-full">
+                    <!-- 상단 발표자 배지 및 다음 순서 -->
+                    <div class="flex items-center justify-between gap-2 pb-3 mb-3 border-b ${dividerColor}">
+                        <span class="px-3.5 sm:px-4 py-1.5 rounded-xl font-black text-sm sm:text-xl ${speaker.badgeBg} ${speaker.badgeText} shadow-sm">
+                            🎤 ${speaker.name}
+                        </span>
+                        ${getNextSpeakerHintHtml()}
+                    </div>
+
+                    <!-- 핵심 요약 키워드 칩 -->
+                    <div class="px-3 py-2 rounded-xl border ${speaker.cardBgTint} mb-3 sm:mb-5">
+                        <div class="text-xs sm:text-sm font-black ${accent} truncate">
+                            📌 ${slide.keyword}
+                        </div>
+                    </div>
+
+                    <!-- 메인 프롬프터 대본 (모바일 세로 중앙 배치) -->
+                    <div class="my-auto py-2 sm:py-4">
+                        <p class="script-text font-bold ${mainTextColor}">
+                            “${formattedScript}”
+                        </p>
+                    </div>
+
+                    <!-- 하단 역할 보조 안내 -->
+                    <div class="pt-2.5 mt-2 border-t ${dividerColor} flex items-center justify-between text-[11px] sm:text-xs ${subTextColor}">
+                        <span>${speaker.role}</span>
+                        <span>${Math.round(slide.baseSeconds * speedMultiplier)}초 배정</span>
+                    </div>
+                </div>`;
+            }
+
+            slideContainer.innerHTML = html;
+            resetCurrentSlideTimer();
+            updateTimeMonitors();
+        }
+
+        /**
+         * 하단 점프 도트 렌더링
+         */
+        function renderDots() {
+            dotsContainer.innerHTML = SLIDES.map((s, idx) => {
+                const isActive = idx === currentIndex;
+                const widthClass = isActive ? 'w-5 sm:w-7' : 'w-2 sm:w-2.5';
+                const opacityClass = isActive ? 'opacity-100' : 'opacity-35';
+                const colorClass = idx === 0 ? 'bg-slate-400' : s.speaker.dotColor;
+                return `
+                    <button onclick="goToSlide(${idx})" aria-label="${idx}번 슬라이드로 이동"
+                        class="h-2 rounded-full ${widthClass} ${colorClass} ${opacityClass} transition-all duration-200 cursor-pointer shrink-0">
+                    </button>
+                `;
+            }).join('');
+        }
+
+        /**
+         * 현재 슬라이드 타이머 초기화
+         */
+        function resetCurrentSlideTimer() {
+            slideElapsedMs = 0;
+            if (currentIndex === 0) {
+                slideTimerBar.style.width = '100%';
+                slideTimerLabel.textContent = '표지 대기';
+            } else {
+                const sec = (getCurrentSlideDurationMs() / 1000).toFixed(1);
+                slideTimerBar.style.width = '100%';
+                slideTimerLabel.textContent = isPlaying ? `${sec}초 남음` : `대기 ${sec}초`;
+            }
+        }
+
+        /**
+         * 상단 경과 시간 / 목표 시간 및 진행 바 갱신
+         */
+        function updateTimeMonitors() {
+            const totalMs = getTotalPresentationMs();
+            const cumMs = getCumulativeElapsedMs();
+            const percent = Math.min(100, (cumMs / totalMs) * 100);
+
+            elapsedTimeText.textContent = formatMMSS(cumMs / 1000);
+            targetTimeText.textContent = formatMMSS(totalMs / 1000);
+            totalProgressBar.style.width = `${percent}%`;
+        }
+
+        /**
+         * 표지의 대형 [발표 시작] 버튼 클릭 시 첫인사(1번)부터 즉시 자동 시작
+         */
+        function startFromCover() {
+            currentIndex = 1;
+            isPlaying = true;
+            requestWakeLock();
+            updatePlayButtonUI();
+            renderSlide();
+            startTimerLoop();
+            showToast(`첫인사부터 총 ${formatMMSS(getTotalPresentationMs() / 1000)} 자동 발표 시작!`);
+        }
+
+        /**
+         * 자동 재생 / 일시정지 토글
+         */
+        function togglePlay() {
+            if (!isPlaying) {
+                if (currentIndex === 0) {
+                    startFromCover();
+                    return;
+                }
+                if (currentIndex === SLIDES.length - 1 && slideElapsedMs >= getCurrentSlideDurationMs()) {
+                    currentIndex = 1;
+                    renderSlide();
+                }
+                isPlaying = true;
+                requestWakeLock();
+                updatePlayButtonUI();
+                startTimerLoop();
+                showToast('자동 진행 재개');
+            } else {
+                isPlaying = false;
+                releaseWakeLock();
+                updatePlayButtonUI();
+                stopTimerLoop();
+                if (currentIndex > 0) {
+                    const remainSec = Math.max(0, (getCurrentSlideDurationMs() - slideElapsedMs) / 1000).toFixed(1);
+                    slideTimerLabel.textContent = `정지 ${remainSec}초`;
+                }
+                showToast('일시정지');
+            }
+        }
+
+        /**
+         * 하단 재생/일시정지 버튼 및 상단 상태 점 UI 동기화
+         */
+        function updatePlayButtonUI() {
+            if (isPlaying) {
+                playPauseBtn.classList.remove('bg-emerald-500', 'active:bg-emerald-400');
+                playPauseBtn.classList.add('bg-amber-400', 'active:bg-amber-300');
+                playIcon.classList.add('hidden');
+                pauseIcon.classList.remove('hidden');
+                playBtnText.textContent = '일시정지';
+                liveDot.classList.remove('bg-slate-500');
+                liveDot.classList.add('bg-emerald-400', 'animate-pulse');
+            } else {
+                playPauseBtn.classList.remove('bg-amber-400', 'active:bg-amber-300');
+                playPauseBtn.classList.add('bg-emerald-500', 'active:bg-emerald-400');
+                playIcon.classList.remove('hidden');
+                pauseIcon.classList.add('hidden');
+                playBtnText.textContent = currentIndex === 0 ? '발표 시작' : '계속 재생';
+                liveDot.classList.remove('bg-emerald-400', 'animate-pulse');
+                liveDot.classList.add('bg-slate-500');
+            }
+        }
+
+        /**
+         * 50ms 정밀 자동 넘김 타이머 루프
+         */
+        function startTimerLoop() {
+            stopTimerLoop();
+            const tick = 50;
+            timerInterval = setInterval(() => {
+                if (!isPlaying || currentIndex === 0) return;
+
+                slideElapsedMs += tick;
+                const currentTotalMs = getCurrentSlideDurationMs();
+                const remainingMs = Math.max(0, currentTotalMs - slideElapsedMs);
+                const percent = (remainingMs / currentTotalMs) * 100;
+
+                slideTimerBar.style.width = `${percent}%`;
+                slideTimerLabel.textContent = `${(remainingMs / 1000).toFixed(1)}초 남음`;
+                updateTimeMonitors();
+
+                if (slideElapsedMs >= currentTotalMs) {
+                    if (currentIndex < SLIDES.length - 1) {
+                        currentIndex++;
+                        renderSlide();
+                    } else {
+                        // 끝인사 완료 시 정확히 목표 시간에 맞춰 종료
+                        isPlaying = false;
+                        releaseWakeLock();
+                        stopTimerLoop();
+                        updatePlayButtonUI();
+                        playBtnText.textContent = '다시 시작';
+                        slideTimerLabel.textContent = '발표 완료!';
+                        updateTimeMonitors();
+                        showToast(`발표 완료! 총 ${formatMMSS(getTotalPresentationMs() / 1000)} 소요 👏`);
+                    }
+                }
+            }, tick);
+        }
+
+        function stopTimerLoop() {
+            if (timerInterval) {
+                clearInterval(timerInterval);
+                timerInterval = null;
+            }
+        }
+
+        /**
+         * 속도 옵션 변경 (1분 35초 / 2분 00초 / 2분 25초)
+         */
+        function changeSpeed() {
+            const select = document.getElementById('speed-select');
+            speedMultiplier = parseFloat(select.value);
+            if (currentIndex === 0) {
+                renderSlide();
+            } else {
+                resetCurrentSlideTimer();
+                updateTimeMonitors();
+            }
+            showToast(`목표 시간: ${formatMMSS(getTotalPresentationMs() / 1000)}`);
+        }
+
+        /**
+         * 표지(0번)로 완전 초기화
+         */
+        function resetPresentation() {
+            isPlaying = false;
+            releaseWakeLock();
+            stopTimerLoop();
+            currentIndex = 0;
+            slideElapsedMs = 0;
+            updatePlayButtonUI();
+            renderSlide();
+            showToast('대기 화면(표지)으로 리셋되었습니다.');
+        }
+
+        function nextSlide() {
+            if (currentIndex < SLIDES.length - 1) {
+                currentIndex++;
+                renderSlide();
+                updatePlayButtonUI();
+            } else {
+                showToast('마지막 슬라이드입니다.');
+            }
+        }
+
+        function prevSlide() {
+            if (currentIndex > 0) {
+                currentIndex--;
+                if (currentIndex === 0 && isPlaying) {
+                    isPlaying = false;
+                    releaseWakeLock();
+                    stopTimerLoop();
+                }
+                renderSlide();
+                updatePlayButtonUI();
+            } else {
+                showToast('첫 번째 표지 화면입니다.');
+            }
+        }
+
+        function goToSlide(index) {
+            if (index >= 0 && index < SLIDES.length) {
+                currentIndex = index;
+                if (currentIndex === 0 && isPlaying) {
+                    isPlaying = false;
+                    releaseWakeLock();
+                    stopTimerLoop();
+                }
+                renderSlide();
+                updatePlayButtonUI();
+            }
+        }
+
+        /**
+         * 다크/라이트 테마 토글
+         */
+        function toggleTheme() {
+            isDarkMode = !isDarkMode;
+            const body = document.getElementById('app-body');
+            const header = document.getElementById('top-header');
+            const footer = document.getElementById('bottom-footer');
+            const timeBox = document.getElementById('time-monitor-box');
+            const speedBox = document.getElementById('speed-box');
+            const speedSelect = document.getElementById('speed-select');
+            const resetBtn = document.getElementById('reset-btn');
+            const themeBtn = document.getElementById('theme-btn');
+            const prevBtn = document.getElementById('prev-btn');
+            const track = document.getElementById('slide-bar-track');
+            const sunIcon = document.getElementById('sun-icon');
+            const moonIcon = document.getElementById('moon-icon');
+
+            if (isDarkMode) {
+                body.classList.replace('bg-slate-100', 'bg-slate-950');
+                body.classList.replace('text-slate-900', 'text-slate-100');
+                header.classList.remove('bg-white/95', 'border-slate-200');
+                header.classList.add('bg-slate-950/90', 'border-slate-800/80');
+                footer.classList.remove('bg-white/95', 'border-slate-200');
+                footer.classList.add('bg-slate-950/95', 'border-slate-800/80');
+                timeBox.classList.remove('bg-slate-100', 'border-slate-300');
+                timeBox.classList.add('bg-slate-900', 'border-slate-700/80');
+                speedBox.classList.remove('bg-slate-100', 'border-slate-300');
+                speedBox.classList.add('bg-slate-800/95', 'border-slate-700/80');
+                speedSelect.classList.replace('text-slate-800', 'text-slate-100');
+                targetTimeText.classList.replace('text-slate-800', 'text-slate-200');
+                sectionBadge.classList.remove('bg-slate-200', 'text-slate-800', 'border-slate-300');
+                sectionBadge.classList.add('bg-slate-800', 'text-slate-200', 'border-slate-700/70');
+                [resetBtn, themeBtn, prevBtn].forEach(btn => {
+                    btn.classList.remove('bg-slate-200', 'text-slate-700', 'border-slate-300');
+                    btn.classList.add('bg-slate-800/90', 'text-slate-300', 'border-slate-700/80');
+                });
+                track.classList.replace('bg-slate-200', 'bg-slate-800');
+                sunIcon.classList.remove('hidden');
+                moonIcon.classList.add('hidden');
+            } else {
+                body.classList.replace('bg-slate-950', 'bg-slate-100');
+                body.classList.replace('text-slate-100', 'text-slate-900');
+                header.classList.remove('bg-slate-950/90', 'border-slate-800/80');
+                header.classList.add('bg-white/95', 'border-slate-200');
+                footer.classList.remove('bg-slate-950/95', 'border-slate-800/80');
+                footer.classList.add('bg-white/95', 'border-slate-200');
+                timeBox.classList.remove('bg-slate-900', 'border-slate-700/80');
+                timeBox.classList.add('bg-slate-100', 'border-slate-300');
+                speedBox.classList.remove('bg-slate-800/95', 'border-slate-700/80');
+                speedBox.classList.add('bg-slate-100', 'border-slate-300');
+                speedSelect.classList.replace('text-slate-100', 'text-slate-800');
+                targetTimeText.classList.replace('text-slate-200', 'text-slate-800');
+                sectionBadge.classList.remove('bg-slate-800', 'text-slate-200', 'border-slate-700/70');
+                sectionBadge.classList.add('bg-slate-200', 'text-slate-800', 'border-slate-300');
+                [resetBtn, themeBtn, prevBtn].forEach(btn => {
+                    btn.classList.remove('bg-slate-800/90', 'text-slate-300', 'border-slate-700/80');
+                    btn.classList.add('bg-slate-200', 'text-slate-700', 'border-slate-300');
+                });
+                track.classList.replace('bg-slate-800', 'bg-slate-200');
+                sunIcon.classList.add('hidden');
+                moonIcon.classList.remove('hidden');
+            }
+            renderSlide();
+        }
+
+        /**
+         * 토스트 안내 메시지 표시
+         */
+        let toastTimeout = null;
+        function showToast(msg) {
+            const toast = document.getElementById('toast-box');
+            toast.textContent = msg;
+            toast.classList.remove('opacity-0');
+            toast.classList.add('opacity-100');
+
+            if (toastTimeout) clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                toast.classList.remove('opacity-100');
+                toast.classList.add('opacity-0');
+            }, 1800);
+        }
+
+        /**
+         * 모바일 좌우 스와이프(Swipe) 제스처 처리
+         */
+        let touchStartX = 0;
+        let touchStartY = 0;
+        const stage = document.getElementById('slide-stage');
+
+        stage.addEventListener('touchstart', (e) => {
+            touchStartX = e.changedTouches[0].screenX;
+            touchStartY = e.changedTouches[0].screenY;
+        }, { passive: true });
+
+        stage.addEventListener('touchend', (e) => {
+            const diffX = touchStartX - e.changedTouches[0].screenX;
+            const diffY = touchStartY - e.changedTouches[0].screenY;
+            // 수평 스와이프 거리가 45px 이상이고 수직 움직임보다 클 때만 슬라이드 전환
+            if (Math.abs(diffX) > 45 && Math.abs(diffX) > Math.abs(diffY)) {
+                if (diffX > 0) nextSlide();
+                else prevSlide();
+            }
+        }, { passive: true });
+
+        /**
+         * PC/태블릿 키보드 단축키 지원
+         */
+        document.addEventListener('keydown', (e) => {
+            if (e.code === 'ArrowRight' || e.code === 'PageDown') {
+                e.preventDefault();
+                nextSlide();
+            } else if (e.code === 'ArrowLeft' || e.code === 'PageUp') {
+                e.preventDefault();
+                prevSlide();
+            } else if (e.code === 'Space') {
+                if (document.activeElement.tagName !== 'BUTTON' && document.activeElement.tagName !== 'SELECT') {
+                    e.preventDefault();
+                    togglePlay();
+                }
+            } else if (e.code === 'KeyR') {
+                if (document.activeElement.tagName !== 'SELECT') {
+                    e.preventDefault();
+                    resetPresentation();
+                }
+            }
+        });
+
+        window.onload = () => {
+            renderSlide();
+        };
+    </script>
+</body>
+</html>
